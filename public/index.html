@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer Churn & Retention ROI Engine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <style>
+    body { background-color: #0b1120; color: #e2e8f0; font-family: Inter, system-ui, -apple-system, sans-serif; }
+    .card { background: #111a2e; border: 1px solid #1e293b; border-radius: 0.75rem; }
+    .tab-btn { transition: all 0.15s ease; }
+    .tab-btn.active { background: #2563eb; color: #ffffff; border-color: #3b82f6; }
+    input[type="range"] { accent-color: #3b82f6; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <header class="border-b border-slate-800 bg-slate-950/70 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/15 text-blue-400 border border-blue-500/30">
+            Python ML + ONNX + Node.js
+          </span>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">
+            Customer Churn & Retention ROI Engine
+          </h1>
+        </div>
+        <p class="text-xs text-slate-400 mt-0.5">
+          Kaggle Telco Customer Churn · Translating XGBoost probabilities &amp; TreeSHAP explainability into profit-maximizing retention decisions
+        </p>
+      </div>
+      <div id="headerStats" class="flex items-center gap-4 text-xs text-slate-300"></div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- Navigation Tabs -->
+    <nav class="flex flex-wrap gap-2">
+      <button class="tab-btn active px-4 py-2 rounded-lg text-sm font-medium border border-slate-700 bg-slate-900 text-slate-300 hover:text-white" data-tab="roi">
+        1. ROI &amp; Threshold Optimizer
+      </button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-slate-700 bg-slate-900 text-slate-300 hover:text-white" data-tab="customers">
+        2. Customer Risk &amp; SHAP Explorer
+      </button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-slate-700 bg-slate-900 text-slate-300 hover:text-white" data-tab="predict">
+        3. Live ONNX Predictor
+      </button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium border border-slate-700 bg-slate-900 text-slate-300 hover:text-white" data-tab="diagnostics">
+        4. Model Benchmarks &amp; Architecture
+      </button>
+    </nav>
+
+    <!-- TAB 1: ROI & THRESHOLD OPTIMIZER -->
+    <section id="tab-roi" class="tab-panel space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Business Inputs -->
+        <div class="card p-5 lg:col-span-4 space-y-5">
+          <div>
+            <h2 class="text-base font-semibold text-white">Business Cost Assumptions</h2>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Adjust client unit economics to compute the profit-optimal probability cutoff.
+            </p>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-sm mb-1">
+              <label for="offerCost" class="text-slate-300">Retention Offer Cost</label>
+              <span id="offerCostVal" class="font-semibold text-blue-400">$15</span>
+            </div>
+            <input id="offerCost" type="range" min="5" max="60" step="1" value="15" class="w-full" />
+            <p class="text-[11px] text-slate-500 mt-0.5">Coupon, cashback, or support outreach cost per targeted user</p>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-sm mb-1">
+              <label for="customerLtv" class="text-slate-300">Customer Lifetime Value (LTV)</label>
+              <span id="customerLtvVal" class="font-semibold text-blue-400">$200</span>
+            </div>
+            <input id="customerLtv" type="range" min="50" max="600" step="10" value="200" class="w-full" />
+            <p class="text-[11px] text-slate-500 mt-0.5">Revenue preserved when a true churner is retained</p>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-sm mb-1">
+              <label for="acceptanceRate" class="text-slate-300">Offer Save / Acceptance Rate</label>
+              <span id="acceptanceRateVal" class="font-semibold text-blue-400">40%</span>
+            </div>
+            <input id="acceptanceRate" type="range" min="10" max="80" step="5" value="40" class="w-full" />
+            <p class="text-[11px] text-slate-500 mt-0.5">% of true churners who stay after receiving the offer</p>
+          </div>
+
+          <div class="pt-3 border-t border-slate-800 space-y-2 text-xs text-slate-300">
+            <div id="strategyScopeLabel" class="font-semibold text-slate-200">Strategy Comparison (Test Customers)</div>
+            <div class="flex justify-between py-1 border-b border-slate-800/70">
+              <span class="text-slate-400">Do Nothing</span>
+              <span id="baseDoNothing" class="font-mono text-slate-300">$0 saved</span>
+            </div>
+            <div class="flex justify-between py-1 border-b border-slate-800/70">
+              <span class="text-slate-400">Target Everyone (Blanket Promo)</span>
+              <span id="baseTargetAll" class="font-mono"></span>
+            </div>
+            <div class="flex justify-between py-1 border-b border-slate-800/70">
+              <span class="text-slate-400">ML Default Cutoff (0.50)</span>
+              <span id="baseDefaultHalf" class="font-mono"></span>
+            </div>
+            <div class="flex justify-between py-1">
+              <span class="text-emerald-400 font-semibold">ML Profit-Optimal Cutoff</span>
+              <span id="baseOptimal" class="font-mono text-emerald-400 font-semibold"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- KPI Cards + Profit Curve -->
+        <div class="lg:col-span-8 space-y-5">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="card p-4">
+              <div class="text-xs text-slate-400">Optimal Threshold</div>
+              <div id="kpiThreshold" class="text-2xl font-bold text-blue-400 mt-1">--</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">vs. default 0.50</div>
+            </div>
+            <div class="card p-4">
+              <div class="text-xs text-slate-400">Net Profit Saved</div>
+              <div id="kpiNetProfit" class="text-2xl font-bold text-emerald-400 mt-1">--</div>
+              <div id="kpiRoiPct" class="text-[11px] text-emerald-500/80 mt-0.5">ROI: --</div>
+            </div>
+            <div class="card p-4">
+              <div class="text-xs text-slate-400">Customers Targeted</div>
+              <div id="kpiTargeted" class="text-2xl font-bold text-white mt-1">--</div>
+              <div id="kpiCost" class="text-[11px] text-slate-500 mt-0.5">Spend: --</div>
+            </div>
+            <div class="card p-4">
+              <div class="text-xs text-slate-400">Churners Retained</div>
+              <div id="kpiSaved" class="text-2xl font-bold text-amber-400 mt-1">--</div>
+              <div id="kpiPrecRec" class="text-[11px] text-slate-500 mt-0.5">Prec/Rec: --</div>
+            </div>
+          </div>
+
+          <div class="card p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-semibold text-white">Net Profit Saved vs. Probability Threshold</h3>
+              <span class="text-xs text-slate-400">Sweet spot balances wasted promos (FP) vs. missed churn (FN)</span>
+            </div>
+            <div class="h-64">
+              <canvas id="roiChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Business Confusion Matrix -->
+          <div class="card p-5">
+            <h3 class="text-sm font-semibold text-white mb-3">Confusion Matrix at Optimal Threshold</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+              <div class="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30">
+                <div class="text-xs text-emerald-300">True Positives (TP)</div>
+                <div id="cmTp" class="text-xl font-bold text-emerald-400 mt-1">--</div>
+                <div class="text-[11px] text-slate-400">True churners targeted</div>
+              </div>
+              <div class="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30">
+                <div class="text-xs text-amber-300">False Positives (FP)</div>
+                <div id="cmFp" class="text-xl font-bold text-amber-400 mt-1">--</div>
+                <div class="text-[11px] text-slate-400">Wasted retention offers</div>
+              </div>
+              <div class="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30">
+                <div class="text-xs text-rose-300">False Negatives (FN)</div>
+                <div id="cmFn" class="text-xl font-bold text-rose-400 mt-1">--</div>
+                <div class="text-[11px] text-slate-400">Missed churners</div>
+              </div>
+              <div class="p-3 rounded-lg bg-slate-800/60 border border-slate-700">
+                <div class="text-xs text-slate-300">True Negatives (TN)</div>
+                <div id="cmTn" class="text-xl font-bold text-slate-200 mt-1">--</div>
+                <div class="text-[11px] text-slate-400">Loyal users left alone</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CUSTOMER RISK & SHAP EXPLORER -->
+    <section id="tab-customers" class="tab-panel hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="card p-4 lg:col-span-5 flex flex-col h-[600px]">
+          <div class="flex flex-wrap gap-2 mb-3">
+            <input id="custSearch" type="text" placeholder="Search ID, contract, internet..." class="flex-1 min-w-[140px] px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-blue-500" />
+            <select id="custTierFilter" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white">
+              <option value="All">All Tiers</option>
+              <option value="High">High Risk</option>
+              <option value="Medium">Medium Risk</option>
+              <option value="Low">Low Risk</option>
+            </select>
+          </div>
+          <div id="custCountLabel" class="text-xs text-slate-400 mb-2">Loading customers...</div>
+          <div id="customerList" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
+        </div>
+
+        <div class="card p-5 lg:col-span-7 space-y-5">
+          <div id="customerDetailEmpty" class="text-sm text-slate-400">Select a customer on the left to inspect SHAP explanations.</div>
+          <div id="customerDetail" class="hidden space-y-5">
+            <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-800">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 id="detId" class="text-xl font-bold text-white">--</h2>
+                  <span id="detTierBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold">--</span>
+                  <span id="detActualBadge" class="px-2.5 py-0.5 rounded-full text-xs bg-slate-800 text-slate-300">--</span>
+                </div>
+                <p id="detMeta" class="text-xs text-slate-400 mt-1">--</p>
+              </div>
+              <div class="text-right">
+                <div class="text-xs text-slate-400">Predicted Churn Risk</div>
+                <div id="detProb" class="text-2xl font-bold text-rose-400">--</div>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-lg bg-blue-500/10 border border-blue-500/30">
+              <div class="text-xs font-semibold uppercase tracking-wider text-blue-300">Recommended Retention Playbook</div>
+              <div id="detAction" class="text-sm font-medium text-white mt-1">--</div>
+            </div>
+
+            <div>
+              <h3 class="text-sm font-semibold text-white mb-2">Why This Prediction? (Top TreeSHAP Drivers)</h3>
+              <p class="text-xs text-slate-400 mb-3">Positive SHAP pushes churn risk UP (red); negative SHAP protects against churn (green).</p>
+              <div class="h-56">
+                <canvas id="shapChart"></canvas>
+              </div>
+            </div>
+
+            <div>
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Customer Feature Snapshot</h3>
+              <div id="detFeatures" class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: LIVE ONNX PREDICTOR -->
+    <section id="tab-predict" class="tab-panel hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <form id="predictForm" class="card p-5 lg:col-span-7 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-semibold text-white">Live Node.js ONNX Inference</h2>
+              <p class="text-xs text-slate-400">Runs the exported Python XGBoost pipeline directly inside Express via <code class="text-blue-400">onnxruntime-node</code>.</p>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" id="presetRisk" class="px-2.5 py-1 rounded text-xs bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25">
+                Preset: High Risk
+              </button>
+              <button type="button" id="presetLoyal" class="px-2.5 py-1 rounded text-xs bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25">
+                Preset: Loyal 2-Year
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+            <label class="block">
+              <span class="text-xs text-slate-300">Tenure (Months)</span>
+              <input name="tenure" type="number" min="0" max="72" value="2" class="mt-1 w-full px-3 py-1.5 rounded bg-slate-900 border border-slate-700 text-white" />
+            </label>
+            <label class="block">
+              <span class="text-xs text-slate-300">Monthly Charges ($)</span>
+              <input name="MonthlyCharges" type="number" min="15" max="150" step="0.05" value="89.50" class="mt-1 w-full px-3 py-1.5 rounded bg-slate-900 border border-slate-700 text-white" />
+            </label>
+            <label class="block">
+              <span class="text-xs text-slate-300">Total Charges ($)</span>
+              <input name="TotalCharges" type="number" min="0" max="10000" step="0.05" value="180.00" class="mt-1 w-full px-3 py-1.5 rounded bg-slate-900 border border-slate-700 text-white" />
+            </label>
+            <label class="block">
+              <span class="text-xs text-slate-300">Contract</span>
+              <select name="Contract" class="mt-1 w-full px-3 py-1.5 rounded bg-slate-900 border border-slate-700 text-white">
+                <option value="Month-to-month">Month-to-month</option>
+                <option value="One year">One year</option>
+                <option value="Two year">Two year</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-xs text-slate-300">Internet Service</span>
+              <select name="InternetService" class="mt-1 w-full px-3 py-1.5 rounded bg-slate-900 border border-slate-700 text-white">
+                <option value="Fiber optic">Fiber optic</option>
+                <option value="DSL">DSL</option>
+                <option value="No">No</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-xs text-slate-300">Payment Method</span>
+              <select name="PaymentMethod" class="mt-1 w-full px-3 py-1.5 rounded bg-slate-900 border border-slate-700 text-white">
+                <option value="Electronic check">Electronic check</option>
+                <option value="Mailed check">Mailed check</option>
+                <option value="Bank transfer (automatic)">Bank transfer (automatic)</option>
+                <option value="Credit card (automatic)">Credit card (automatic)</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-xs text-slate-300">Online Security</span>
+              <select name="OnlineSecurity" class="mt-1 w-full px-3 py-1.5 rounded bg-slate-900 border border-slate-700 text-white">
+                <option value="No">No</option>
+                <option value="Yes">Yes</option>
+                <option value="No internet service">No internet service</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-xs text-slate-300">Tech Support</span>
+              <select name="TechSupport" class="mt-1 w-full px-3 py-1.5 rounded bg-slate-900 border border-slate-700 text-white">
+                <option value="No">No</option>
+                <option value="Yes">Yes</option>
+                <option value="No internet service">No internet service</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-xs text-slate-300">Online Backup</span>
+              <select name="OnlineBackup" class="mt-1 w-full px-3 py-1.5 rounded bg-slate-900 border border-slate-700 text-white">
+                <option value="No">No</option>
+                <option value="Yes">Yes</option>
+                <option value="No internet service">No internet service</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-xs text-slate-300">Device Protection</span>
+              <select name="DeviceProtection" class="mt-1 w-full px-3 py-1.5 rounded bg-slate-900 border border-slate-700 text-white">
+                <option value="No">No</option>
+                <option value="Yes">Yes</option>
+                <option value="No internet service">No internet service</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-xs text-slate-300">Streaming TV</span>
+              <select name="StreamingTV" class="mt-1 w-full px-3 py-1.5 rounded bg-slate-900 border border-slate-700 text-white">
+                <option value="Yes">Yes</option>
+                <option value="No">No</option>
+                <option value="No internet service">No internet service</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-xs text-slate-300">Streaming Movies</span>
+              <select name="StreamingMovies" class="mt-1 w-full px-3 py-1.5 rounded bg-slate-900 border border-slate-700 text-white">
+                <option value="Yes">Yes</option>
+                <option value="No">No</option>
+                <option value="No internet service">No internet service</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-xs text-slate-300">Paperless Billing</span>
+              <select name="PaperlessBilling" class="mt-1 w-full px-3 py-1.5 rounded bg-slate-900 border border-slate-700 text-white">
+                <option value="Yes">Yes</option>
+                <option value="No">No</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-xs text-slate-300">Phone Service</span>
+              <select name="PhoneService" class="mt-1 w-full px-3 py-1.5 rounded bg-slate-900 border border-slate-700 text-white">
+                <option value="Yes">Yes</option>
+                <option value="No">No</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-xs text-slate-300">Multiple Lines</span>
+              <select name="MultipleLines" class="mt-1 w-full px-3 py-1.5 rounded bg-slate-900 border border-slate-700 text-white">
+                <option value="No">No</option>
+                <option value="Yes">Yes</option>
+                <option value="No phone service">No phone service</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-xs text-slate-300">Senior Citizen</span>
+              <select name="SeniorCitizen" class="mt-1 w-full px-3 py-1.5 rounded bg-slate-900 border border-slate-700 text-white">
+                <option value="0">No (0)</option>
+                <option value="1">Yes (1)</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-xs text-slate-300">Partner</span>
+              <select name="Partner" class="mt-1 w-full px-3 py-1.5 rounded bg-slate-900 border border-slate-700 text-white">
+                <option value="No">No</option>
+                <option value="Yes">Yes</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-xs text-slate-300">Dependents</span>
+              <select name="Dependents" class="mt-1 w-full px-3 py-1.5 rounded bg-slate-900 border border-slate-700 text-white">
+                <option value="No">No</option>
+                <option value="Yes">Yes</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-xs text-slate-300">Gender</span>
+              <select name="gender" class="mt-1 w-full px-3 py-1.5 rounded bg-slate-900 border border-slate-700 text-white">
+                <option value="Female">Female</option>
+                <option value="Male">Male</option>
+              </select>
+            </label>
+          </div>
+
+          <button type="submit" class="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition">
+            Score Customer Live via ONNX
+          </button>
+        </form>
+
+        <div class="card p-5 lg:col-span-5 space-y-5">
+          <h3 class="text-base font-semibold text-white">Live Prediction Result</h3>
+          <div class="p-5 rounded-xl bg-slate-900/90 border border-slate-800 text-center">
+            <div class="text-xs text-slate-400">Churn Probability</div>
+            <div id="liveProb" class="text-4xl font-extrabold text-blue-400 mt-1">--</div>
+            <div id="liveTier" class="inline-block mt-2 px-3 py-0.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300">--</div>
+          </div>
+          <div class="p-3.5 rounded-lg bg-blue-500/10 border border-blue-500/30">
+            <div class="text-xs font-semibold uppercase tracking-wider text-blue-300">Recommended Action</div>
+            <div id="liveAction" class="text-sm font-medium text-white mt-1">--</div>
+          </div>
+          <div>
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Detected Behavioral Signals</div>
+            <div id="liveSignals" class="space-y-2 text-xs"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: MODEL BENCHMARKS & DIAGNOSTICS -->
+    <section id="tab-diagnostics" class="tab-panel hidden space-y-5">
+      <div class="card p-5 overflow-x-auto">
+        <h2 class="text-base font-semibold text-white mb-1">Model Benchmark Comparison (Held-Out 20% Test Set)</h2>
+        <p class="text-xs text-slate-400 mb-4">
+          Because churn is imbalanced (~20–25% positive), <strong class="text-slate-200">PR-AUC</strong> and <strong class="text-slate-200">F1</strong> are prioritized over raw Accuracy.
+        </p>
+        <table class="w-full text-sm text-left">
+          <thead class="text-xs uppercase text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-2 pr-4">Model</th>
+              <th class="py-2 px-3">5-Fold CV PR-AUC</th>
+              <th class="py-2 px-3">Test PR-AUC</th>
+              <th class="py-2 px-3">ROC-AUC</th>
+              <th class="py-2 px-3">F1 (at 0.5)</th>
+              <th class="py-2 px-3">Precision</th>
+              <th class="py-2 px-3">Recall</th>
+            </tr>
+          </thead>
+          <tbody id="benchmarkBody" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="card p-5 lg:col-span-7">
+          <h3 class="text-sm font-semibold text-white mb-1">Global Feature Importance (Mean |TreeSHAP|)</h3>
+          <p class="text-xs text-slate-400 mb-3">Which customer behaviors drive churn across the entire business</p>
+          <div class="h-72">
+            <canvas id="globalShapChart"></canvas>
+          </div>
+        </div>
+        <div class="card p-5 lg:col-span-5 space-y-3 text-xs text-slate-300">
+          <h3 class="text-sm font-semibold text-white">Architecture &amp; Interview Highlights</h3>
+          <div class="p-3 rounded bg-slate-900 border border-slate-800">
+            <div class="font-semibold text-blue-400">1. Leakage-Free Preprocessing</div>
+            <p class="text-slate-400 mt-1">Stratified 80/20 split happens before median imputation, StandardScaler, and OneHotEncoder inside <code class="text-slate-200">sklearn.pipeline.Pipeline</code>.</p>
+          </div>
+          <div class="p-3 rounded bg-slate-900 border border-slate-800">
+            <div class="font-semibold text-emerald-400">2. Business Cost Translation</div>
+            <p class="text-slate-400 mt-1">Instead of hardcoding a 0.50 cutoff, the Express engine sweeps thresholds 0.05–0.95 against Offer Cost, LTV, and Acceptance Rate to maximize Net Profit.</p>
+          </div>
+          <div class="p-3 rounded bg-slate-900 border border-slate-800">
+            <div class="font-semibold text-amber-400">3. Cross-Language ONNX Serving</div>
+            <p class="text-slate-400 mt-1">The winning XGBoost pipeline exports to <code class="text-slate-200">churn_model.onnx</code> and runs natively inside Node.js without needing a Python web server.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+# Environments & dependencies
+.venv/
+node_modules/
+__pycache__/
+*.pyc
+
+# Archives & OS files
+*.zip
+.DS_Store
+Thumbs.db
+.env
+
+# Unused synthetic dataset (keep if you want both CSVs)
+data/ecommerce_churn.csv

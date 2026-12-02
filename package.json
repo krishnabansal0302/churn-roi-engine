@@ -1,0 +1,15 @@
+{
+  "name": "churn-roi-engine",
+  "version": "1.0.0",
+  "description": "Customer Churn Prediction & Retention ROI Engine (Python ML + ONNX + Node.js/Express)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "train": ".venv\\Scripts\\python.exe ml/train.py"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "onnxruntime-node": "^1.21.0"
+  }
+}
