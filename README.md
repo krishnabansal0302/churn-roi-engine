@@ -91,4 +91,4 @@ This runs data cleaning/coercion, stratified 5-fold CV benchmarking, threshold s
 - `data/WA_Fn-UseC_-Telco-Customer-Churn.csv` — Kaggle Telco Customer Churn dataset
 - `ml/train.py` — End-to-end preprocessing, model benchmarking, threshold sweep, and TreeSHAP pipeline
 - `ml/requirements.txt` — Python dependencies (`pandas`, `numpy`, `scikit-learn`, `xgboost`, `shap`)
-- `STUDY_GUIDE.md` — Concept-by-concept interview preparation notes
+  
